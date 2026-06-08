@@ -18,7 +18,8 @@ Usage:
 """
 
 import os
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 # Environment detection
 ENV_TYPE = os.getenv("ENV_TYPE", "local")
@@ -39,6 +40,18 @@ PROFILES_SAMPLE_RATE = float(
 _initialized_components: set = set()
 
 
+def _scrub_oss_telemetry_event(event: dict) -> dict:
+    request = event.get("request") or {}
+    if "/oss/" not in str(request.get("url") or ""):
+        return event
+
+    request.pop("data", None)
+    for exception in (event.get("exception") or {}).get("values", []):
+        for frame in (exception.get("stacktrace") or {}).get("frames", []):
+            frame.pop("vars", None)
+    return event
+
+
 def _get_before_send() -> Callable:
     """
     Create before_send hook to filter/modify events before sending to Sentry.
@@ -49,7 +62,9 @@ def _get_before_send() -> Callable:
     - Add additional context
     """
 
-    def before_send(event: dict, hint: dict) -> Optional[dict]:
+    def before_send(event: dict, hint: dict) -> dict | None:
+        event = _scrub_oss_telemetry_event(event)
+
         # Filter out expected/noisy exceptions
         if "exc_info" in hint:
             exc_type, exc_value, tb = hint["exc_info"]
@@ -117,7 +132,7 @@ def _get_traces_sampler() -> Callable:
 
 def init_sentry(
     component: str = "django",
-    tags: Optional[dict] = None,
+    tags: dict | None = None,
 ) -> bool:
     """
     Initialize Sentry for a specific component.
@@ -223,6 +238,9 @@ def init_sentry(
             in_app_exclude=["celery", "kombu", "temporalio", "django"],
             # Hooks
             before_send=_get_before_send(),
+            before_send_transaction=lambda event, hint: _scrub_oss_telemetry_event(
+                event
+            ),
             # Debug mode in staging for troubleshooting
             debug=IS_STAGING,
             # Session tracking
@@ -269,9 +287,9 @@ def set_user_context(user_id: str, email: str = "", username: str = "") -> None:
 
 def capture_exception_with_context(
     exception: Exception,
-    context: Optional[dict] = None,
-    tags: Optional[dict] = None,
-) -> Optional[str]:
+    context: dict | None = None,
+    tags: dict | None = None,
+) -> str | None:
     """
     Capture an exception with additional context.
 
@@ -304,9 +322,9 @@ def capture_exception_with_context(
 def capture_message(
     message: str,
     level: str = "info",
-    context: Optional[dict] = None,
-    tags: Optional[dict] = None,
-) -> Optional[str]:
+    context: dict | None = None,
+    tags: dict | None = None,
+) -> str | None:
     """
     Capture a message to Sentry.
 
@@ -341,7 +359,7 @@ def add_breadcrumb(
     message: str,
     category: str = "custom",
     level: str = "info",
-    data: Optional[dict] = None,
+    data: dict | None = None,
 ) -> None:
     """
     Add a breadcrumb for debugging.

@@ -68,6 +68,9 @@ x-backend-env: &backend-env
   DJANGO_SETTINGS_MODULE: tfc.settings.settings
   FAST_STARTUP: ${FAST_STARTUP:-false}
   OTEL_ENABLED: ${OTEL_ENABLED:-false}
+  FUTURE_AGI_VERSION: ${FUTURE_AGI_VERSION:-unknown}
+  FUTURE_AGI_DEPLOYMENT_TYPE: ${FUTURE_AGI_DEPLOYMENT_TYPE:-docker}
+  FUTURE_AGI_TELEMETRY_JITTER_SECONDS: ${FUTURE_AGI_TELEMETRY_JITTER_SECONDS:-1800}
 
   # LLM gateway + code sandbox + embedding service
   AGENTCC_INTERNAL_URL: http://agentcc-gateway:8090
